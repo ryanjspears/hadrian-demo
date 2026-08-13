@@ -1,0 +1,40 @@
+{
+  "name": "pipeline-forge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Making internal CI/CD agent-ready: harness, context, and feedback.",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "forge": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cli": "tsx src/cli/index.ts",
+    "mcp": "tsx src/mcp/server.ts",
+    "demo": "tsx src/demo/run.ts",
+    "record": "tsx src/demo/record.ts",
+    "reset": "tsx src/demo/record.ts restore",
+    "demo:clean": "tsx src/demo/record.ts clean",
+    "demo:placeholders": "tsx src/demo/record.ts placeholders",
+    "demo:status": "tsx src/demo/record.ts status",
+    "demo:unlink": "tsx src/demo/record.ts unlink",
+    "demo:relink": "tsx src/demo/record.ts relink"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "yaml": "^2.8.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

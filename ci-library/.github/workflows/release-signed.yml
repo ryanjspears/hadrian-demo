@@ -1,0 +1,41 @@
+# Shared library workflow — sign a release artifact and record provenance.
+#
+# Satisfies R5 on behalf of every calling repo. This is the clearest case for
+# the library existing at all: signing is fiddly, easy to get subtly wrong, and
+# nobody should be reimplementing it per repo.
+name: release-signed
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: "Artifact kind: firmware | container | python-wheel | npm-package"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  # Required for keyless signing via the OIDC token.
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+
+      - name: Sign artifact
+        run: cosign sign-blob --yes --output-signature dist/artifact.sig dist/*
+
+      - name: Record provenance
+        uses: actions/attest-build-provenance@977bb373b6ed9d5b5f9b4b1c1e2b0e9a0f7c4d21 # v2.2.3
+        with:
+          subject-path: dist/*
+
+      - name: Publish
+        run: ./scripts/publish.sh --kind "${{ inputs.artifact }}"

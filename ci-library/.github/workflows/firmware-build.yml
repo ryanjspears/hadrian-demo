@@ -1,0 +1,52 @@
+# Shared library workflow — cross-compile embedded firmware.
+#
+# Owned by the Builder Tools team. Repos call this; they do not copy it.
+#
+# NOTE: `runs-on` below is the org-wide default and it is wrong — `ubuntu-latest`
+# is a public, floating image, which means every repo calling this workflow
+# inherits an R1 failure (if export-controlled) and an R2 failure (always).
+# It is left wrong on purpose: the scorecard is supposed to surface it, and
+# fixing this one line is what moves the fleet. See DESIGN.md, Act 3.
+name: firmware-build
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: Target MCU, e.g. stm32h7
+        required: true
+        type: string
+      cmake-preset:
+        description: CMake configure preset
+        required: false
+        default: release
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Install pinned ARM toolchain
+        run: |
+          curl -fsSL "${TOOLCHAIN_URL}" -o /tmp/toolchain.tar.xz
+          echo "${TOOLCHAIN_SHA256}  /tmp/toolchain.tar.xz" | sha256sum -c -
+          sudo tar -xJf /tmp/toolchain.tar.xz -C /opt
+        env:
+          TOOLCHAIN_URL: https://artifacts.hadrian.internal/toolchains/arm-none-eabi-13.3.tar.xz
+          TOOLCHAIN_SHA256: 3f0a5d9c6e2b1847aa04c7e5f9d3b2610c8e7a4d5b6f9012c3d4e5f6a7b8c9d0
+
+      - name: Configure
+        run: cmake -B build -G Ninja --preset "${{ inputs.cmake-preset }}" -DTARGET_MCU="${{ inputs.target }}"
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: firmware-${{ inputs.target }}
+          path: build/machine_controller

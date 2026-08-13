@@ -1,0 +1,37 @@
+# Shared library workflow — deploy to a named machine cell.
+#
+# The concurrency group is the reason this workflow exists. Keying it on the
+# target cell means two runs against the same machine serialize while runs
+# against different machines still proceed in parallel. Getting that right once,
+# centrally, is worth more than getting it right in twelve repos.
+name: deploy-cell
+
+on:
+  workflow_call:
+    inputs:
+      target_cell:
+        description: Cell identifier, e.g. f3-cell-04
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-${{ inputs.target_cell }}
+  # Never cancel a deploy in flight: a half-flashed controller is worse than a
+  # queued one.
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: factory-floor
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Verify cell is idle
+        run: ./scripts/cell-status.sh --cell "${{ inputs.target_cell }}" --require idle
+
+      - name: Deploy
+        run: ./scripts/deploy.sh --cell "${{ inputs.target_cell }}"
+
+      - name: Post-deploy health check
+        run: ./scripts/cell-status.sh --cell "${{ inputs.target_cell }}" --require healthy

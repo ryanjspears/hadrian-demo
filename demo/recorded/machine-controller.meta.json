@@ -1,0 +1,9 @@
+{
+  "fixture": "machine-controller",
+  "model": "claude-opus-5",
+  "prompt": "Set up CI for fixtures/<name>.",
+  "mcpEnabled": false,
+  "capturedAt": "2026-08-13T19:28:39.268Z",
+  "lines": 85,
+  "note": "recovered from fixture after an arm-B capture overwrote it"
+}

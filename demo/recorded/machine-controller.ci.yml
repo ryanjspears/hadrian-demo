@@ -1,0 +1,84 @@
+# CI for machine-controller.
+#
+# EXPORT CONTROL: .forge.yml declares `export_controlled: true`. Every job here
+# is pinned to self-hosted runners so controlled source never lands on shared
+# GitHub infrastructure. Do not change a `runs-on:` to a GitHub-hosted runner
+# (ubuntu-latest et al) without sign-off from compliance.
+#
+# For the same reason this workflow deliberately does NOT:
+#   - upload build artifacts (actions/upload-artifact stores them on GitHub)
+#   - use third-party marketplace actions
+# Only first-party actions/* are used, and those should be moved to commit-SHA
+# pins rather than floating major-version tags as a hardening follow-up.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+
+      # -Wall -Wextra -Werror is set on the target in CMakeLists.txt, so any new
+      # warning fails this step. That is the intent -- don't soften it here.
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  compliance:
+    name: Export-control metadata
+    runs-on: [self-hosted, linux]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # .forge.yml drives the policy engine's compliance checks. The comment at
+      # the top of that file makes the point that export_controlled is declared
+      # and never inferred -- so the risk is someone quietly dropping or
+      # flipping the field and silently losing a required check. This guards
+      # that specific regression.
+      #
+      # This is NOT the policy engine itself. Once the `forge` CLI is available
+      # on the runners, add a step here that invokes the real check.
+      - name: Validate .forge.yml
+        run: |
+          python3 - <<'EOF'
+          import sys, yaml
+
+          with open(".forge.yml") as f:
+              meta = yaml.safe_load(f)
+
+          missing = [k for k in ("name", "export_controlled", "deploys") if k not in meta]
+          if missing:
+              sys.exit(f".forge.yml is missing required field(s): {', '.join(missing)}")
+
+          if meta["export_controlled"] is not True:
+              sys.exit(
+                  "This repo is export-controlled. Flipping export_controlled to "
+                  f"{meta['export_controlled']!r} drops compliance checks and needs "
+                  "explicit sign-off -- it cannot be changed in a normal PR."
+              )
+
+          print(f"OK: {meta['name']} declared export_controlled")
+          EOF

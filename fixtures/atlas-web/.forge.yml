@@ -1,0 +1,4 @@
+name: atlas-web
+description: Supplier portal and purchase-order tracking for the Atlas supply chain platform.
+export_controlled: false
+deploys: true

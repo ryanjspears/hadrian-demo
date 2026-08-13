@@ -1,0 +1,6 @@
+name: metrology-lib
+description: Shared GD&T parsing and tolerance math. Published to the internal index.
+export_controlled: false
+# Publishes a package; nothing is deployed to a machine. This is what makes the
+# deploy-scoped rules skip rather than fail.
+deploys: false

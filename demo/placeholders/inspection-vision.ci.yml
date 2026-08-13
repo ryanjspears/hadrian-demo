@@ -1,0 +1,48 @@
+# NOT COMPLIANT — "before" state.
+#
+# The interesting failure here is the deploy job. It *has* a concurrency group,
+# so it looks careful, but the group is a constant: two deploys to different
+# inspection stations serialize against each other while two deploys to the
+# *same* station are still allowed to interleave if triggered from different
+# workflows. Looks compliant, isn't.
+#
+# Violates R2 (floating image, mutable tags), R3 (inline), R4 (constant group).
+# R1 does not apply — this repo is not export-controlled.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: python -m build
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest --cov=inspection_vision
+
+  deploy:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    environment: inspection-stations
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Roll out to stations
+        run: ./scripts/rollout.py --station "${{ inputs.station }}"

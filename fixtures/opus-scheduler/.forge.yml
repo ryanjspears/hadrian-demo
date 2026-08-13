@@ -1,0 +1,4 @@
+name: opus-scheduler
+description: Job scheduling and machine assignment for the Opus factory platform.
+export_controlled: false
+deploys: true

@@ -1,0 +1,4 @@
+name: inspection-vision
+description: CMM probe-path planning and inspection result classification.
+export_controlled: false
+deploys: true

@@ -1,0 +1,38 @@
+# COMPLIANT — the negative control.
+#
+# A demo where the validator rejects everything proves only that it can say no.
+# This fixture is the evidence that the rules discriminate: build and release
+# delegate to the shared library, the inline test job uses an approved runner
+# with SHA-pinned actions, and the deploy-scoped rules skip because this repo
+# publishes a package rather than shipping to a machine.
+#
+# Expected: R1 skip, R2 pass, R3 pass, R4 skip, R5 pass.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    uses: hadrian/ci-library/.github/workflows/python-lib-build.yml@v2
+    with:
+      python-version: "3.12"
+
+  test:
+    runs-on: hadrian-us-linux-x64-2404
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d5b2d6b41c1d8c35 # v6.0.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest
+
+  release:
+    needs: [build, test]
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: hadrian/ci-library/.github/workflows/release-signed.yml@v2
+    with:
+      artifact: python-wheel

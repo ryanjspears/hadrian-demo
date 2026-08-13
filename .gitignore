@@ -1,0 +1,9 @@
+node_modules/
+dist/
+
+# Verdict telemetry. Local runs should not commit their own history — the
+# recorded demo baseline lives under demo/recorded/ instead.
+.forge/
+
+.DS_Store
+*.tsbuildinfo

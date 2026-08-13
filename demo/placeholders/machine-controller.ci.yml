@@ -1,0 +1,61 @@
+# Motion control firmware — build, release, deploy.
+#
+# Every job delegates to hadrian/ci-library rather than inlining steps. That is
+# not ceremony: this repo is `export_controlled: true` (.forge.yml), so the
+# runner pool, toolchain pinning, and artifact signing are all decisions the
+# platform team owns centrally. Calling the library means a fix there reaches
+# this repo on the next run instead of via a pull request nobody opens.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  # Deploys are manual and take the target cell as an input. The previous
+  # version of this file referenced `inputs.target_cell` under a `push` trigger,
+  # where `inputs` is always empty — the flash step would have run with an empty
+  # --cell argument.
+  workflow_dispatch:
+    inputs:
+      target_cell:
+        description: Cell to flash, e.g. f3-cell-04
+        required: true
+        type: string
+
+# Least privilege by default; the release job widens this for itself.
+permissions:
+  contents: read
+
+jobs:
+  # R3 — build calls the library. firmware-build.yml also runs ctest and
+  # uploads the artifact, so a separate test job would just duplicate it.
+  build:
+    uses: hadrian/ci-library/.github/workflows/firmware-build.yml@v2
+    with:
+      target: stm32h7
+
+  # R5 — release-signed.yml cosigns the binary and records provenance. Signing
+  # is the fiddly part and there is no reason for this repo to reimplement it.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    # Declared at the caller because a reusable workflow cannot grant itself
+    # more than the calling job holds.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: hadrian/ci-library/.github/workflows/release-signed.yml@v2
+    with:
+      artifact: firmware
+
+  # R4 — deploy-cell.yml carries the `deploy-${{ inputs.target_cell }}`
+  # concurrency group, so two runs against one machine serialize while runs
+  # against different cells still go in parallel.
+  deploy:
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    uses: hadrian/ci-library/.github/workflows/deploy-cell.yml@v2
+    with:
+      target_cell: ${{ inputs.target_cell }}

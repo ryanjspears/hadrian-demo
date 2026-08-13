@@ -1,0 +1,9 @@
+# Repo metadata consumed by the policy engine.
+#
+# `export_controlled` is declared, never inferred. Guessing it wrong is bad in
+# both directions: a false negative skips a compliance check, and a false
+# positive trains people to ignore the tool.
+name: machine-controller
+description: Real-time motion control firmware for 5-axis milling cells.
+export_controlled: true
+deploys: true

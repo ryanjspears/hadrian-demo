@@ -1,0 +1,58 @@
+# NOT COMPLIANT — "before" state.
+#
+# A perfectly ordinary web-app pipeline. The release job publishes a container
+# with no signing and no provenance record, which is the kind of gap nobody
+# notices until someone asks which commit produced the image running in prod.
+#
+# Violates R2 (floating image, mutable tags), R3 (inline), R5 (unsigned release).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  release:
+    needs: [build, test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and push image
+        run: |
+          docker build -t ghcr.io/hadrian/atlas-web:"${GITHUB_SHA}" .
+          docker push ghcr.io/hadrian/atlas-web:"${GITHUB_SHA}"
+
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-atlas-web-${{ github.ref }}
+    steps:
+      - name: Deploy
+        run: ./scripts/deploy.sh
